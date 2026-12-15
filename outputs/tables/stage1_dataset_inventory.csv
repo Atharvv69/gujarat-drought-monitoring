@@ -1,0 +1,8 @@
+dataset,file,size_mb,shape_bands_y_x,crs,res_deg,units,min,mean,max,nan_pct_in_gujarat
+ESA WorldCover 250 m,gujarat_landcover_mask_250m.tif,24.15,"(4, 2046, 2812)",EPSG:4326,0.002246 x 0.002246,fraction / class ID,0.0,0.678,2.0,0.0
+CHIRPS Monthly Precip,chirps_monthly_1995_2024.tif,5.12,"(360, 93, 127)",EPSG:4326,0.050000 x 0.050000,mm/month,0.0,63.4708,1723.754,0.05
+ERA5-Land T2M,era5_t2m_monthly_1995_2024.tif,1.48,"(360, 47, 64)",EPSG:4326,0.100000 x 0.100000,degC,15.3316,26.8201,36.0049,1.53
+ERA5-Land RZSM (0-100cm),era5_rzsm_monthly_1995_2024.tif,1.6,"(360, 47, 64)",EPSG:4326,0.100000 x 0.100000,m3/m3,0.0264,0.2625,0.5018,1.53
+MODIS Kharif Median NDVI,modis_ndvi_kharif_2001_2025.tif,235.9,"(25, 2046, 2812)",EPSG:4326,0.002246 x 0.002246,NDVI,-0.2,0.4594,0.9987,3.03
+MODIS Rabi Median NDVI,modis_ndvi_rabi_2001_2024.tif,226.76,"(24, 2046, 2812)",EPSG:4326,0.002246 x 0.002246,NDVI,-0.2,0.3594,0.9901,3.27
+MODIS Monthly MVC NDVI (1km),modis_ndvi_monthly_1km_2015_2025.tif,75.54,"(132, 512, 704)",EPSG:4326,0.008983 x 0.008983,NDVI,-0.2,0.4032,0.9692,14.77

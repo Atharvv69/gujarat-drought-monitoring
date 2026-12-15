@@ -1,0 +1,21 @@
+analysis,year,parameter,affected_km2,affected_pct,spi3_val,delta_vs_baseline
+VCI Threshold Sensitivity,2002,Strict (VCI < 25),110179.4,71.28,,
+VCI Threshold Sensitivity,2002,Standard (VCI < 35),124706.1,80.68,,
+VCI Threshold Sensitivity,2002,Liberal (VCI < 40),130609.2,84.5,,
+VCI Threshold Sensitivity,2015,Strict (VCI < 25),17289.1,11.19,,
+VCI Threshold Sensitivity,2015,Standard (VCI < 35),34708.1,22.46,,
+VCI Threshold Sensitivity,2015,Liberal (VCI < 40),45484.5,29.43,,
+VCI Threshold Sensitivity,2018,Strict (VCI < 25),47268.5,30.58,,
+VCI Threshold Sensitivity,2018,Standard (VCI < 35),63265.7,40.93,,
+VCI Threshold Sensitivity,2018,Liberal (VCI < 40),71457.2,46.23,,
+VCI Threshold Sensitivity,2020,Strict (VCI < 25),12376.9,8.01,,
+VCI Threshold Sensitivity,2020,Standard (VCI < 35),22157.9,14.33,,
+VCI Threshold Sensitivity,2020,Liberal (VCI < 40),28774.0,18.61,,
+SPI Baseline Sensitivity,2015,30-yr WMO (1995-2024),,,-0.4387,0.0
+SPI Baseline Sensitivity,2015,15-yr Recent (2010-2024),,,-1.2119,-0.7732
+SPI Baseline Sensitivity,2018,30-yr WMO (1995-2024),,,-0.6278,0.0
+SPI Baseline Sensitivity,2018,15-yr Recent (2010-2024),,,-1.3814,-0.7536
+SPI Baseline Sensitivity,2020,30-yr WMO (1995-2024),,,1.0671,0.0
+SPI Baseline Sensitivity,2020,15-yr Recent (2010-2024),,,0.8387,-0.2284
+SPI Baseline Sensitivity,2024,30-yr WMO (1995-2024),,,0.8948,0.0
+SPI Baseline Sensitivity,2024,15-yr Recent (2010-2024),,,0.648,-0.2468

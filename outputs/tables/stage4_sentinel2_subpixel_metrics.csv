@@ -1,0 +1,5 @@
+hotspot,regime,year,s2_ndvi_mean,s2_ndvi_std_global,s2_ndmi_mean,s2_ndmi_std_global,intra_modis_sigma_ndvi_mean,intra_modis_sigma_ndvi_p90,intra_modis_cv_ndvi_mean,intra_modis_sigma_ndmi_mean,modis_250m_kharif_ndvi_mean
+Surendranagar,Rainfed Hotspot,2018,0.363,0.175,0.0191,0.1111,0.107,0.1602,0.3218,0.0693,0.4047
+Surendranagar,Rainfed Hotspot,2020,0.422,0.1846,0.0815,0.1203,0.1182,0.167,0.3341,0.079,0.4935
+Anand,Irrigated Benchmark,2018,0.5357,0.1896,0.1441,0.1503,0.1384,0.185,0.2845,0.1013,0.5911
+Anand,Irrigated Benchmark,2020,0.4882,0.163,0.1533,0.1407,0.1152,0.1578,0.2584,0.0902,0.5706
