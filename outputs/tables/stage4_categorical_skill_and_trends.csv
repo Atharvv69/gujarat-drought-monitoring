@@ -1,0 +1,8 @@
+record_type,scope,agro_zone,n,base_rate,hits,misses,false_alarms,correct_negatives,overall_accuracy,pod,far,csi,hss,imd_sens_slope_mm_yr,imd_change_1995_2024_mm,imd_mk_p,chirps_sens_slope_mm_yr,chirps_change_1995_2024_mm,chirps_mk_p,slope_diff_chirps_minus_imd_mm_yr
+categorical_drought_skill_spi3_le_m1,Pixel-Level 0.25 deg,All Gujarat,7890.0,0.1598,706.0,555.0,454.0,6175.0,0.8721,0.5599,0.3914,0.4117,0.5079,,,,,,,
+monsoon_trend_crosscheck,Jun-Oct Monsoon (1995-2024),All Gujarat,,,,,,,,,,,,10.748,311.7,0.03527,11.295,327.6,0.0102,0.547
+monsoon_trend_crosscheck,Jun-Oct Monsoon (1995-2024),Kachchh (Arid),,,,,,,,,,,,12.018,348.5,0.00669,9.961,288.9,0.00385,-2.057
+monsoon_trend_crosscheck,Jun-Oct Monsoon (1995-2024),Saurashtra,,,,,,,,,,,,11.823,342.9,0.01381,11.565,335.4,0.0113,-0.258
+monsoon_trend_crosscheck,Jun-Oct Monsoon (1995-2024),North Gujarat,,,,,,,,,,,,6.893,199.9,0.16404,11.384,330.1,0.00828,4.491
+monsoon_trend_crosscheck,Jun-Oct Monsoon (1995-2024),Central Gujarat,,,,,,,,,,,,1.465,42.5,0.77529,9.721,281.9,0.04196,8.256
+monsoon_trend_crosscheck,Jun-Oct Monsoon (1995-2024),South Gujarat,,,,,,,,,,,,10.308,298.9,0.22506,13.401,388.6,0.01682,3.093

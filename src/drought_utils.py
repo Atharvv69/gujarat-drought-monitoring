@@ -714,6 +714,80 @@ def compute_vci(ndvi_cube: xr.DataArray) -> tuple[xr.DataArray, xr.DataArray]:
     return ndvi_anom, vci
 
 
+def compute_detrended_vci(
+    ndvi_cube: xr.DataArray,
+    min_valid: int = 15,
+) -> tuple[xr.DataArray, xr.DataArray]:
+    """Compute linearly detrended NDVI anomaly and detrended VCI (`dVCI`, 0-100).
+
+    For each pixel along ``time``, an OLS linear trend ``NDVI(t) = a + b * t``
+    is estimated using centered year coordinates and removed while keeping the
+    pixel's temporal mean anchored: ``ndvi_detrended(t) = ndvi(t) - b * (t - mean_t)``.
+    Pixels with fewer than ``min_valid`` non-NaN time steps or dynamic detrended
+    range ``max - min < 0.02`` are masked to ``NaN``.
+    """
+    arr = ndvi_cube.values.astype(np.float64, copy=False)
+    years = pd.DatetimeIndex(ndvi_cube["time"].values).year.to_numpy(dtype=np.float64)
+    t = years[:, None, None]
+
+    valid = np.isfinite(arr)
+    n_valid = valid.sum(axis=0)
+    denom_n = np.maximum(n_valid, 1)
+
+    t_mean = np.sum(np.where(valid, t, 0.0), axis=0) / denom_n
+    y_mean = np.sum(np.where(valid, arr, 0.0), axis=0) / denom_n
+
+    dt = np.where(valid, t - t_mean[None, :, :], 0.0)
+    dy = np.where(valid, arr - y_mean[None, :, :], 0.0)
+    denom_t = np.sum(dt * dt, axis=0)
+
+    good_trend = (n_valid >= min_valid) & (denom_t > 1e-12)
+    slope = np.where(
+        good_trend,
+        np.sum(dt * dy, axis=0) / np.where(denom_t > 1e-12, denom_t, 1.0),
+        np.nan,
+    )
+
+    ndvi_detrended = np.where(
+        valid & good_trend[None, :, :],
+        arr - slope[None, :, :] * (t - t_mean[None, :, :]),
+        np.nan,
+    )
+
+    any_valid = np.any(np.isfinite(ndvi_detrended), axis=0)
+    safe_detrended = np.where(any_valid[None, :, :], ndvi_detrended, 0.0)
+
+    detrend_mean = np.where(any_valid, np.nanmean(safe_detrended, axis=0), np.nan)
+    detrend_min = np.where(any_valid, np.nanmin(safe_detrended, axis=0), np.nan)
+    detrend_max = np.where(any_valid, np.nanmax(safe_detrended, axis=0), np.nan)
+    detrend_range = detrend_max - detrend_min
+
+    ndvi_detrended_anom_arr = (ndvi_detrended - detrend_mean[None, :, :]).astype(np.float32)
+    valid_range = np.where(detrend_range >= 0.02, detrend_range, np.nan)
+    dvci_arr = np.clip(
+        ((ndvi_detrended - detrend_min[None, :, :]) / valid_range[None, :, :]) * 100.0,
+        0.0,
+        100.0,
+    ).astype(np.float32)
+
+    ndvi_detrended_anom = xr.DataArray(
+        ndvi_detrended_anom_arr,
+        dims=ndvi_cube.dims,
+        coords=ndvi_cube.coords,
+        name="ndvi_detrended_anom",
+    )
+    dvci = xr.DataArray(
+        dvci_arr,
+        dims=ndvi_cube.dims,
+        coords=ndvi_cube.coords,
+        name="dvci",
+    )
+    if ndvi_cube.rio.crs is not None:
+        ndvi_detrended_anom = ndvi_detrended_anom.rio.write_crs(ndvi_cube.rio.crs)
+        dvci = dvci.rio.write_crs(ndvi_cube.rio.crs)
+    return ndvi_detrended_anom, dvci
+
+
 def compute_district_zonal_stats(
     raster_2d_or_3d: xr.DataArray,
     districts_gdf: gpd.GeoDataFrame,
@@ -1053,17 +1127,60 @@ def compute_lag_correlation_cube(
     return da_r, da_p
 
 
+def apply_bh_fdr(
+    p_values: np.ndarray, alpha: float = 0.05
+) -> tuple[np.ndarray, np.ndarray]:
+    """Apply Benjamini-Hochberg False Discovery Rate (BH-FDR) control.
+
+    Adjusts all finite p-values in ``p_values`` simultaneously while preserving
+    the input array shape and leaving non-finite (``NaN``) entries as ``NaN``.
+
+    Returns
+    -------
+    tuple[np.ndarray, np.ndarray]
+        ``(q_values, sig_mask)`` where ``q_values`` holds BH-adjusted q-values
+        and ``sig_mask`` is a boolean mask where ``q_values < alpha``.
+    """
+    p_arr = np.asarray(p_values, dtype=np.float64)
+    q_arr = np.full(p_arr.shape, np.nan, dtype=np.float64)
+
+    valid = np.isfinite(p_arr)
+    n_tests = int(np.sum(valid))
+    if n_tests == 0:
+        return q_arr, np.zeros(p_arr.shape, dtype=bool)
+
+    p_valid = np.clip(p_arr[valid], 0.0, 1.0)
+    order = np.argsort(p_valid, kind="mergesort")
+    p_sorted = p_valid[order]
+
+    ranks = np.arange(1, n_tests + 1, dtype=np.float64)
+    bh_raw = (p_sorted * n_tests) / ranks
+    # Enforce monotonicity from largest rank down to smallest rank
+    q_sorted = np.minimum.accumulate(bh_raw[::-1])[::-1]
+    q_sorted = np.clip(q_sorted, 0.0, 1.0)
+
+    q_valid = np.empty(n_tests, dtype=np.float64)
+    q_valid[order] = q_sorted
+    q_arr[valid] = q_valid
+
+    sig_mask = valid & (q_arr < alpha)
+    return q_arr, sig_mask
+
+
 def compute_lagged_correlation_grid(
     driver_cube: xr.DataArray,
     response_cube: xr.DataArray,
     max_lag: int = 3,
     min_pairs: int = 24,
+    alpha: float = 0.05,
+    bonferroni: bool = True,
 ) -> tuple[xr.DataArray, xr.DataArray]:
     """Compute peak positive driver-to-vegetation coupling `max_r` and `optimal_lag` (months).
 
     Evaluates Pearson correlation at lags `0..max_lag` months (driver leading
-    deseasonalized response) and masks pixels where peak positive `r` is not
-    statistically significant (`p >= 0.05` or `max_r <= 0`).
+    deseasonalized response) and masks pixels where peak positive `r` fails
+    significance after multiple-lag correction (`p_adj = min(1.0, p * (max_lag + 1))`
+    when ``bonferroni=True``) or has `max_r <= 0`.
     """
     da_r, da_p = compute_lag_correlation_cube(driver_cube, response_cube, max_lag=max_lag, min_pairs=min_pairs)
     r_arr = da_r.values
@@ -1077,7 +1194,10 @@ def compute_lagged_correlation_grid(
     best_r = r_arr[best_lag.astype(int), iy, ix]
     best_p = p_arr[best_lag.astype(int), iy, ix]
 
-    sig_pos = any_valid & (~np.isnan(best_r)) & (best_r > 0.0) & (best_p < 0.05)
+    n_lags = max_lag + 1
+    p_adj = np.minimum(1.0, best_p * n_lags) if bonferroni else best_p
+
+    sig_pos = any_valid & (~np.isnan(best_r)) & (best_r > 0.0) & (p_adj < alpha)
     max_r_2d = np.where(sig_pos, best_r, np.nan).astype(np.float32)
     opt_lag_2d = np.where(sig_pos, best_lag, np.nan).astype(np.float32)
 
@@ -1088,5 +1208,55 @@ def compute_lagged_correlation_grid(
         da_max_r = da_max_r.rio.write_crs(da_r.rio.crs)
         da_opt_lag = da_opt_lag.rio.write_crs(da_r.rio.crs)
     return da_max_r, da_opt_lag
+
+
+def compute_categorical_skill_scores(
+    obs_bool: np.ndarray, pred_bool: np.ndarray
+) -> dict[str, float | int]:
+    """Compute binary drought-detection contingency counts and skill scores.
+
+    Calculates Hits (`H`), Misses (`M`), False Alarms (`F`), Correct Negatives
+    (`CN`), Base Rate, Overall Accuracy, Probability of Detection (`POD`),
+    False Alarm Ratio (`FAR`), Critical Success Index (`CSI`), and Heidke
+    Skill Score (`HSS`) with safe zero-division guards.
+    """
+    obs = np.asarray(obs_bool, dtype=bool).ravel()
+    pred = np.asarray(pred_bool, dtype=bool).ravel()
+    if obs.shape != pred.shape:
+        raise ValueError(f"Shape mismatch: obs {obs.shape} vs pred {pred.shape}.")
+
+    hits = int(np.sum(obs & pred))
+    misses = int(np.sum(obs & (~pred)))
+    false_alarms = int(np.sum((~obs) & pred))
+    correct_negatives = int(np.sum((~obs) & (~pred)))
+    n_total = hits + misses + false_alarms + correct_negatives
+
+    base_rate = (hits + misses) / n_total if n_total > 0 else np.nan
+    overall_acc = (hits + correct_negatives) / n_total if n_total > 0 else np.nan
+    pod = hits / (hits + misses) if (hits + misses) > 0 else np.nan
+    far = false_alarms / (hits + false_alarms) if (hits + false_alarms) > 0 else np.nan
+    csi = hits / (hits + misses + false_alarms) if (hits + misses + false_alarms) > 0 else np.nan
+
+    hss_num = 2.0 * (hits * correct_negatives - false_alarms * misses)
+    hss_den = (
+        (hits + misses) * (misses + correct_negatives)
+        + (hits + false_alarms) * (false_alarms + correct_negatives)
+    )
+    hss = hss_num / hss_den if hss_den > 0 else np.nan
+
+    return {
+        "n": n_total,
+        "base_rate": round(float(base_rate), 4) if not np.isnan(base_rate) else np.nan,
+        "hits": hits,
+        "misses": misses,
+        "false_alarms": false_alarms,
+        "correct_negatives": correct_negatives,
+        "overall_accuracy": round(float(overall_acc), 4) if not np.isnan(overall_acc) else np.nan,
+        "pod": round(float(pod), 4) if not np.isnan(pod) else np.nan,
+        "far": round(float(far), 4) if not np.isnan(far) else np.nan,
+        "csi": round(float(csi), 4) if not np.isnan(csi) else np.nan,
+        "hss": round(float(hss), 4) if not np.isnan(hss) else np.nan,
+    }
+
 
 
